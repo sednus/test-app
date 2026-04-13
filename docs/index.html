@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WordHive Developer Documentation</title>
+    <style>
+        :root {
+            --color-primary: #FFC107;
+            --color-background: #F8F9FA;
+            --color-surface: #E0E0E0;
+            --color-text-primary: #1A1A1A;
+            --color-text-secondary: #555555;
+            --font-family-primary: 'Montserrat', 'Roboto', sans-serif;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+        }
+
+        body {
+            background-color: var(--color-background);
+            font-family: var(--font-family-primary);
+            color: var(--color-text-primary);
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            background-color: var(--color-primary);
+            padding: var(--spacing-lg);
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2.5rem;
+            color: #000;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 var(--spacing-lg);
+        }
+
+        .card {
+            background: #FFFFFF;
+            border-radius: 12px;
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--color-primary);
+        }
+
+        h2 {
+            margin-top: 0;
+            border-bottom: 2px solid var(--color-surface);
+            padding-bottom: 8px;
+        }
+
+        pre {
+            background-color: #2D2D2D;
+            color: #F8F8F2;
+            padding: var(--spacing-md);
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 14px;
+        }
+
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: var(--spacing-md);
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--color-surface);
+        }
+
+        th {
+            background-color: var(--color-surface);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🐝 WordHive Docs</h1>
+    <p>Technical Specifications & Architecture</p>
+</header>
+
+<div class="container">
+    
+    <div class="card">
+        <h2>Overview</h2>
+        <p>WordHive is a cross-platform word puzzle application developed in Flutter. The application separates data fetching, complex mathematical grid rendering, and local state persistence into highly modular components. This documentation provides a high-level view of the schemas and state definitions.</p>
+    </div>
+
+    <div class="card">
+        <h2>Data Models</h2>
+        <h3>Puzzle Object Schema</h3>
+        <p>The core structure of a generated game board. Serialized and saved to local storage upon generation.</p>
+        <pre><code>{
+  "centerLetter": "K",
+  "outerLetters": ["P", "A", "C", "I", "N", "G"],
+  "validWords": ["PACKING", "PACK", "KING", "NICK", "KNACK"],
+  "pangram": "PACKING"
+}</code></pre>
+        <table>
+            <tr>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Description</th>
+            </tr>
+            <tr>
+                <td><code>centerLetter</code></td>
+                <td>String</td>
+                <td>A single uppercase character MUST be included in every valid guess.</td>
+            </tr>
+            <tr>
+                <td><code>outerLetters</code></td>
+                <td>Array[String]</td>
+                <td>Exactly 6 uppercase characters representing the outer honeycomb tiles.</td>
+            </tr>
+            <tr>
+                <td><code>validWords</code></td>
+                <td>Array[String]</td>
+                <td>The exhaustive list of dictionary words valid for this configuration (>35 words).</td>
+            </tr>
+            <tr>
+                <td><code>pangram</code></td>
+                <td>String</td>
+                <td>The original 7-unique-letter word that generated this puzzle.</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>State Management (Provider)</h2>
+        <p>The application relies on <code>GameState</code> extending <code>ChangeNotifier</code>. It handles session data and interacts with <code>SharedPreferences</code>.</p>
+        <ul>
+            <li><strong>Initialization:</strong> On startup, <code>_initGame()</code> hydrates the session by checking the <code>current_puzzle</code> key. If empty, a new puzzle is generated.</li>
+            <li><strong>Validation Loop:</strong> The <code>submitWord()</code> method normalizes inputs to uppercase, verifies length (>= 4), checks for the center letter, validates character constraints, and performs the dictionary lookup.</li>
+            <li><strong>Scoring System:</strong> 4-letter words = 1 pt. >4 letters = 1 pt per letter. Pangrams = word length + 7 bonus pts.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>Local Storage Mapping</h2>
+        <p>State is persisted instantly upon user action using <code>shared_preferences</code>.</p>
+        <table>
+            <tr>
+                <th>Key</th>
+                <th>Type</th>
+                <th>Description</th>
+            </tr>
+            <tr>
+                <td><code>current_puzzle</code></td>
+                <td>JSON String</td>
+                <td>The serialized representation of the active <code>Puzzle</code> object.</td>
+            </tr>
+            <tr>
+                <td><code>found_words</code></td>
+                <td>List[String]</td>
+                <td>Array of successfully guessed valid words.</td>
+            </tr>
+            <tr>
+                <td><code>hints_remaining</code></td>
+                <td>Integer</td>
+                <td>Tracks the 3 allotted hints. Resets on new puzzle generation.</td>
+            </tr>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>

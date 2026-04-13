@@ -1,0 +1,92 @@
+# JSON & Storage Schemas: WordHive App
+
+This document outlines the data structures, JSON schemas, and local storage configurations used in the WordHive application. Data management relies on static JSON assets for the dictionary and device-local key-value storage (`shared_preferences`) for session persistence.
+
+---
+
+## 1. Dictionary Asset Schema
+
+The dictionary is stored as a static local asset (e.g., `assets/data/dictionary.json`). It contains the exhaustive list of valid words used by the `PuzzleGenerator` to create boards and validate user input.
+
+### JSON Structure
+```json
+{
+  "words": [
+    "PACKING",
+    "PACK",
+    "PING",
+    "KING",
+    "PICNIC",
+    "PANIC",
+    "BLOCKER",
+    "BLOCK"
+  ]
+}
+```
+
+### Data Dictionary
+| Field | Type | Description | Constraints |
+| :--- | :--- | :--- | :--- |
+| `words` | `Array<String>` | Array of all valid uppercase dictionary words. | Must contain words of >= 4 letters. Must contain multiple 7-unique-letter pangrams. |
+
+---
+
+## 2. Puzzle Object Schema
+
+The `Puzzle` object represents the active game board and its solution set. When a user exits the app, this object is serialized into a JSON string and saved to local storage.
+
+### JSON Structure
+```json
+{
+  "centerLetter": "K",
+  "outerLetters": [
+    "P",
+    "A",
+    "C",
+    "I",
+    "N",
+    "G"
+  ],
+  "validWords": [
+    "PACKING",
+    "PACK",
+    "KING",
+    "NICK",
+    "KNACK",
+    "KICK",
+    "KICKING",
+    "PICK",
+    "PICKING"
+  ],
+  "pangram": "PACKING"
+}
+```
+
+### Data Dictionary
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `centerLetter` | `String` | A single uppercase character that MUST be included in every valid guess. |
+| `outerLetters` | `Array<String>` | An array of exactly 6 uppercase characters representing the outer honeycomb tiles. |
+| `validWords` | `Array<String>` | The pre-calculated list of all valid dictionary words that can be made using the board's 7 letters (must be >35 words). |
+| `pangram` | `String` | The original 7-unique-letter word that generated this specific puzzle configuration. |
+
+---
+
+## 3. SharedPreferences (Session State) Schema
+
+To persist the user's progress across application restarts, WordHive uses Flutter's `shared_preferences` package. This acts as a flat key-value store. 
+
+Whenever the user makes progress (finds a word, uses a hint, or generates a new puzzle), the `_saveState()` method updates the following schema:
+
+### Key-Value Store Map
+
+| Storage Key | Data Type | Default Value | Description | Example Payload |
+| :--- | :--- | :--- | :--- | :--- |
+| `current_puzzle` | `String` (JSON) | `null` | The serialized JSON representation of the `Puzzle` Object (see schema above). | `"{\"centerLetter\":\"K\",\"outerLetters\":[\"P\",\"A\",\"C\",\"I\",\"N\",\"G\"],\"validWords\":[\"PACKING\",\"PACK\"],\"pangram\":\"PACKING\"}"` |
+| `found_words` | `List<String>` | `[]` | An array of strings containing the valid words the user has successfully guessed in the current session. | `["PACK", "PING", "PACKING"]` |
+| `hints_remaining`| `Integer` | `3` | The number of hints the user has left for the current puzzle. Resets to 3 when a new puzzle is generated. | `2` |
+
+### State Hydration Logic
+On app startup (in `GameState._initGame()`), the app checks for the existence of `current_puzzle`. 
+* **If exists:** The JSON string is parsed back into a `Puzzle` object, `found_words` are loaded, and `hints_remaining` is restored. The total `score` is dynamically recalculated in memory by iterating over `found_words` to avoid storing redundant/stale data.
+* **If null:** The state triggers the `PuzzleGenerator` to fetch the dictionary, run the generation algorithm, and save a completely new state.
